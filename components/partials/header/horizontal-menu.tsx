@@ -31,7 +31,7 @@ export default function HorizontalMenu() {
 
   const isDesktop = useMediaQuery('(min-width: 1280px)')
 
-  if (config.layout !== 'horizontal' || !isDesktop) return null
+  if (!isDesktop) return null
   return (
     <div className="hidden lg:block">
       <Menubar className="border-none bg-transparent h-auto flex-nowrap p-0">

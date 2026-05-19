@@ -6,6 +6,12 @@ import { cn } from "@/lib/utils"
 const LayoutProvider = ({ children }: { children: React.ReactNode }) => {
     const [config, setConfig] = useConfig();
 
+    React.useEffect(() => {
+        if (config.layout !== 'horizontal') {
+            setConfig((prev) => ({ ...prev, layout: 'horizontal' }));
+        }
+    }, [config.layout, setConfig]);
+
     return (
 
         <div className={cn('flex  min-h-svh w-full flex-col bg-default-100 dark:bg-background ', {

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
+import { useRouter } from "@/components/navigation";
 import {
   ChevronDown,
   ChevronUp,
@@ -59,6 +60,7 @@ export default function DataTable({
   activeView,
   onSelectView,
 }: DataTableProps) {
+  const router = useRouter();
   // Sorting State
   const [sortColumn, setSortColumn] = useState<keyof Job | null>(null);
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
@@ -311,7 +313,10 @@ export default function DataTable({
             Send Requirement
           </button>
 
-          <button className="flex items-center gap-1.5 px-3.5 py-1.5 rounded bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold shadow transition-colors">
+          <button
+            onClick={() => router.push("/jobs/new")}
+            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold shadow transition-colors"
+          >
             + New
           </button>
 
