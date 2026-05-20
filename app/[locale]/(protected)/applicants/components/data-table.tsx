@@ -66,7 +66,7 @@ export default function DataTable({
   // Selection
   const [selectedRowIds, setSelectedRowIds] = useState<string[]>([]);
   const [starredIds, setStarredIds] = useState<string[]>(
-    data.filter((a) => a.starred).map((a) => a.applicantId)
+    data.filter((a: Applicant) => a.starred).map((a: Applicant) => a.applicantId)
   );
 
   // Search
@@ -102,7 +102,7 @@ export default function DataTable({
     // Search Query
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
-      result = result.filter((applicant) => {
+      result = result.filter((applicant: Applicant) => {
         if (searchFilter === "All") {
           return (
             applicant.applicantName.toLowerCase().includes(q) ||
@@ -112,7 +112,8 @@ export default function DataTable({
             applicant.jobTitle.toLowerCase().includes(q)
           );
         } else {
-          const val = applicant[searchFilter as keyof Applicant];
+          const filterKey = searchFilter as keyof Applicant;
+          const val = applicant[filterKey];
           return typeof val === "string" && val.toLowerCase().includes(q);
         }
       });
@@ -120,9 +121,10 @@ export default function DataTable({
 
     // Sort
     if (sortColumn) {
-      result.sort((a, b) => {
-        const valA = a[sortColumn];
-        const valB = b[sortColumn];
+      const activeSortCol = sortColumn;
+      result.sort((a: Applicant, b: Applicant) => {
+        const valA = a[activeSortCol];
+        const valB = b[activeSortCol];
 
         const strA = String(valA).toLowerCase();
         const strB = String(valB).toLowerCase();
@@ -146,7 +148,7 @@ export default function DataTable({
   // Selection toggle
   const handleSelectAll = (checked: boolean) => {
     if (checked) {
-      setSelectedRowIds(paginatedData.map((a) => a.applicantId));
+      setSelectedRowIds(paginatedData.map((a: Applicant) => a.applicantId));
     } else {
       setSelectedRowIds([]);
     }
@@ -154,24 +156,24 @@ export default function DataTable({
 
   const handleSelectRow = (applicantId: string, checked: boolean) => {
     if (checked) {
-      setSelectedRowIds((prev) => [...prev, applicantId]);
+      setSelectedRowIds((prev: string[]) => [...prev, applicantId]);
     } else {
-      setSelectedRowIds((prev) => prev.filter((id) => id !== applicantId));
+      setSelectedRowIds((prev: string[]) => prev.filter((id: string) => id !== applicantId));
     }
   };
 
   const toggleStar = (applicantId: string) => {
-    setStarredIds((prev) =>
+    setStarredIds((prev: string[]) =>
       prev.includes(applicantId)
-        ? prev.filter((id) => id !== applicantId)
+        ? prev.filter((id: string) => id !== applicantId)
         : [...prev, applicantId]
     );
   };
 
   const handleCopyToClipboard = (type: "emails" | "phones") => {
     const list = processedData
-      .filter((a) => (selectedRowIds.length === 0 || selectedRowIds.includes(a.applicantId)))
-      .map((a) => (type === "emails" ? a.email : a.mobile))
+      .filter((a: Applicant) => (selectedRowIds.length === 0 || selectedRowIds.includes(a.applicantId)))
+      .map((a: Applicant) => (type === "emails" ? a.email : a.mobile))
       .filter(Boolean);
 
     if (list.length === 0) {
@@ -187,7 +189,7 @@ export default function DataTable({
     const headers = selectedColumns.map(
       (colId) => allColumns.find((c) => c.id === colId)?.label || colId
     );
-    const rows = processedData.map((applicant) =>
+    const rows = processedData.map((applicant: Applicant) =>
       selectedColumns.map((colId) => {
         const value = applicant[colId as keyof Applicant] || "";
         return `"${value}"`;
@@ -196,7 +198,7 @@ export default function DataTable({
 
     const csvContent =
       "data:text/csv;charset=utf-8," +
-      [headers.join(","), ...rows.map((e) => e.join(","))].join("\n");
+      [headers.join(","), ...rows.map((e: string[]) => e.join(","))].join("\n");
 
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement("a");
@@ -216,11 +218,11 @@ export default function DataTable({
           <div className="flex items-center bg-background border rounded">
             <select
               value={activeView}
-              onChange={(e) => onSelectView(e.target.value)}
+              onChange={(e: React.ChangeEvent<HTMLSelectElement>) => onSelectView(e.target.value)}
               className="px-3 py-1.5 text-xs text-default-800 bg-transparent outline-none cursor-pointer border-none font-semibold"
             >
               <option value="All Profiles">All Profiles</option>
-              {savedViews.map((view) => (
+              {savedViews.map((view: string) => (
                 <option key={view} value={view}>
                   {view}
                 </option>
@@ -321,7 +323,7 @@ export default function DataTable({
         <div className="flex items-center bg-default-50 border rounded w-[320px]">
           <select
             value={searchFilter}
-            onChange={(e) => setSearchFilter(e.target.value)}
+            onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setSearchFilter(e.target.value)}
             className="pl-3 pr-2 py-1.5 text-xs text-default-700 bg-transparent outline-none cursor-pointer border-r"
           >
             <option value="All">Search Any</option>
@@ -334,7 +336,7 @@ export default function DataTable({
             type="text"
             placeholder="Type search terms..."
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchQuery(e.target.value)}
             className="flex-1 px-3 py-1.5 text-xs text-default-800 bg-transparent outline-none placeholder:text-default-400"
           />
           <Search className="h-4 w-4 text-default-400 mr-2.5" />
@@ -353,7 +355,7 @@ export default function DataTable({
               type="text"
               placeholder="View Name (e.g., Active H1B Candidates)"
               value={newViewName}
-              onChange={(e) => setNewViewName(e.target.value)}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNewViewName(e.target.value)}
               className="w-full bg-background border rounded px-3 py-2 text-xs outline-none focus:border-primary"
             />
             <div className="flex justify-end gap-2 text-xs">
@@ -390,9 +392,9 @@ export default function DataTable({
                   type="checkbox"
                   checked={
                     paginatedData.length > 0 &&
-                    paginatedData.every((a) => selectedRowIds.includes(a.applicantId))
+                    paginatedData.every((a: Applicant) => selectedRowIds.includes(a.applicantId))
                   }
-                  onChange={(e) => handleSelectAll(e.target.checked)}
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleSelectAll(e.target.checked)}
                   className="h-3.5 w-3.5 accent-primary cursor-pointer rounded"
                 />
               </th>
@@ -403,7 +405,7 @@ export default function DataTable({
               </th>
 
               {/* Dynamically configured columns */}
-              {selectedColumns.map((colId) => {
+              {selectedColumns.map((colId: string) => {
                 const col = allColumns.find((c) => c.id === colId);
                 const isSorted = sortColumn === colId;
                 return (
@@ -443,7 +445,7 @@ export default function DataTable({
                 </td>
               </tr>
             ) : (
-              paginatedData.map((applicant, index) => {
+              paginatedData.map((applicant: Applicant, index: number) => {
                 const isSelected = selectedRowIds.includes(applicant.applicantId);
                 const isStarred = starredIds.includes(applicant.applicantId);
                 return (
@@ -460,7 +462,7 @@ export default function DataTable({
                       <input
                         type="checkbox"
                         checked={isSelected}
-                        onChange={(e) => handleSelectRow(applicant.applicantId, e.target.checked)}
+                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleSelectRow(applicant.applicantId, e.target.checked)}
                         className="h-3.5 w-3.5 accent-primary cursor-pointer rounded"
                       />
                     </td>
@@ -484,21 +486,36 @@ export default function DataTable({
                     </td>
 
                     {/* Columns content */}
-                    {selectedColumns.map((colId) => {
+                    {selectedColumns.map((colId: string) => {
                       const value = applicant[colId as keyof Applicant];
 
                       if (colId === "applicantId") {
                         return (
                           <td key={colId} className="p-2 border-r font-mono text-[11px] text-default-500">
-                            {value}
+                            {String(value || "")}
                           </td>
                         );
                       }
 
                       if (colId === "applicantName") {
+                        const scoreVal = applicant.score;
                         return (
-                          <td key={colId} className="p-2 border-r font-bold text-primary hover:underline cursor-pointer">
-                            {value}
+                          <td key={colId} className="p-2 border-r font-bold text-primary hover:underline cursor-pointer flex items-center justify-between gap-1.5 min-w-[200px]">
+                            <span className="truncate">{String(value || "")}</span>
+                            {scoreVal !== undefined && scoreVal < 100 && (
+                              <Badge className="bg-emerald-500/10 text-emerald-600 border-none font-extrabold text-[9px] shrink-0 h-4.5" color="default">
+                                {scoreVal}% Match
+                              </Badge>
+                            )}
+                          </td>
+                        );
+                      }
+
+                      if (colId === "score") {
+                        const scoreVal = value !== undefined ? Number(value) : 100;
+                        return (
+                          <td key={colId} className="p-2 border-r truncate font-bold text-emerald-600">
+                            {scoreVal === 100 ? "N/A" : `${scoreVal}%`}
                           </td>
                         );
                       }
@@ -560,7 +577,7 @@ export default function DataTable({
             <span>Show</span>
             <select
               value={pageSize}
-              onChange={(e) => {
+              onChange={(e: React.ChangeEvent<HTMLSelectElement>) => {
                 setPageSize(Number(e.target.value));
                 setCurrentPage(1);
               }}

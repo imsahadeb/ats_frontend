@@ -121,9 +121,12 @@ export default function NewApplicantPage() {
     status: "Active"
   });
 
-  // AI parsing text
+  // AI parsing text & file states
   const [parseText, setParseText] = useState("");
+  const [parseFile, setParseFile] = useState<File | null>(null);
   const [isParsing, setIsParsing] = useState(false);
+  const [parsingStep, setParsingStep] = useState("Initializing Parser Engine...");
+  const [parserTab, setParserTab] = useState<"upload" | "text">("upload");
 
   // Duplicate detection popup
   const [duplicateWarning, setDuplicateWarning] = useState<string | null>(null);
@@ -164,33 +167,186 @@ export default function NewApplicantPage() {
     }
   }, [watchedEmail]);
 
-  // AI Resume Parser mock trigger
-  const runAiParser = () => {
-    if (!parseText.trim()) {
-      toast.error("Please paste resume text to parse");
+  // AI Resume Parser active trigger
+  const runAiParser = async () => {
+    if (!parseFile && !parseText.trim()) {
+      toast.error("Please upload a file or paste resume text to parse");
       return;
     }
-    setIsParsing(true);
-    setTimeout(() => {
-      setValue("firstName", "Manoj");
-      setValue("lastName", "Duggi");
-      setValue("email", "manoj.k776@gmail.com");
-      setValue("mobile", "334 492 9034");
-      setValue("city", "Herndon");
-      setValue("state", "Virginia");
-      setValue("jobTitle", "Email Security Engineer");
-      setValue("workAuthorization", "Have H1 Visa");
-      setValue("source", "Dice");
-      setValue("expYears", 6);
-      setValue("expMonths: ", 4);
-      setValue("primarySkills", "Java, Spring Boot, React, Kafka, Docker, Kubernetes, AWS EKS");
-      setValue("technology", "Information Security");
-      setValue("nationality", "Indian");
 
-      toast.success("AI Parser extracted 12 fields successfully!");
+    setIsParsing(true);
+    setParsingStep("Initializing parser engine connection...");
+
+    // Micro-animations steps indicator
+    const steps = [
+      "Uploading candidate CV to secure server...",
+      "Analyzing layout structural layers (PDF/Docx/TXT)...",
+      "Running Gemini AI structural extraction...",
+      "Resolving tech skill aliases against master dictionaries...",
+      "Normalizing location, title, and company names...",
+      "Structuring experience timeline and education details...",
+      "Saving candidate record to Supabase database..."
+    ];
+    let stepIndex = 0;
+    const interval = setInterval(() => {
+      if (stepIndex < steps.length - 1) {
+        stepIndex++;
+        setParsingStep(steps[stepIndex]);
+      }
+    }, 2200);
+
+    try {
+      let response;
+      if (parseFile) {
+        const formData = new FormData();
+        formData.append("file", parseFile);
+        response = await fetch("/api/candidates/parse", {
+          method: "POST",
+          body: formData,
+        });
+      } else {
+        response = await fetch("/api/candidates/parse", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ text: parseText }),
+        });
+      }
+
+      clearInterval(interval);
+
+      if (!response.ok) {
+        const errData = await response.json();
+        throw new Error(errData.message || "Failed to process candidate.");
+      }
+
+      const result = await response.json();
+      console.log("[PARSER CLIENT] Raw parse result:", result);
+
+      if (result.status === "completed" || result.status === "success" || result.data) {
+        const parsed = result.data || result;
+        
+        // 1. Process candidate name
+        const fullName = parsed.candidate_name || "";
+        const nameParts = fullName.trim().split(/\s+/);
+        if (nameParts.length > 0) {
+          setValue("firstName", nameParts[0]);
+          if (nameParts.length > 2) {
+            setValue("middleName", nameParts.slice(1, -1).join(" "));
+            setValue("lastName", nameParts[nameParts.length - 1]);
+          } else if (nameParts.length === 2) {
+            setValue("lastName", nameParts[1]);
+          } else {
+            setValue("lastName", "");
+          }
+        }
+
+        // 2. Process emails & phones
+        const contact = parsed.contact || {};
+        const emails = contact.emails || [];
+        const phones = contact.phones || [];
+        setValue("email", emails[0] || "");
+        setValue("mobile", phones[0] || "");
+
+        // 3. Location (City, State)
+        const locationObj = parsed.ats_normalized?.location || {};
+        const rawLoc = locationObj.raw || "";
+        const canonLoc = locationObj.canonical || "";
+        const locParts = (canonLoc || rawLoc).split(/,\s*/);
+        if (locParts.length > 1) {
+          setValue("city", locParts[0]);
+          setValue("state", locParts[1]);
+        } else {
+          setValue("city", rawLoc || canonLoc || "");
+          setValue("state", "");
+        }
+
+        // 4. Job Title
+        const designations = parsed.ats_normalized?.designations || [];
+        const defaultTitle = designations[0]?.canonical || designations[0]?.raw || "";
+        setValue("jobTitle", defaultTitle || parsed.experience_detailed?.[0]?.role || "");
+
+        // 5. Experience Years
+        const totalYrs = parsed.experience?.total_years || 0;
+        setValue("expYears", Math.floor(totalYrs));
+        setValue("expMonths", Math.round((totalYrs - Math.floor(totalYrs)) * 12));
+
+        // 6. Work Authorization
+        const auth = parsed.work_authorization || "";
+        if (auth.toLowerCase().includes("citizen")) {
+          setValue("workAuthorization", "US Citizen");
+        } else if (auth.toLowerCase().includes("h1")) {
+          setValue("workAuthorization", "Have H1 Visa");
+        } else if (auth.toLowerCase().includes("ead")) {
+          setValue("workAuthorization", "Employment Auth. Document");
+        } else if (auth.toLowerCase().includes("tn")) {
+          setValue("workAuthorization", "TN Permit Holder");
+        } else {
+          setValue("workAuthorization", "US Citizen");
+        }
+
+        // 7. Primary Skills
+        const skills = parsed.skills || [];
+        setValue("primarySkills", skills.join(", "));
+
+        // 8. Experience timeline list
+        const expDetailed = parsed.experience_detailed || [];
+        if (expDetailed.length > 0) {
+          setWorkExperienceList(
+            expDetailed.map((exp: any) => ({
+              companyName: exp.company || "",
+              designation: exp.role || "",
+              startDate: exp.start_date || "",
+              endDate: exp.end_date || "",
+              currentCompany: exp.is_current || false,
+              description: exp.description || "",
+            }))
+          );
+        }
+
+        // 9. Education list
+        const degrees = parsed.ats_normalized?.degrees || [];
+        if (degrees.length > 0) {
+          setEducationList(
+            degrees.map((deg: any) => ({
+              schoolName: "",
+              degree: deg.canonical || deg.raw || "",
+              yearCompleted: "",
+              major: "",
+              gpa: "",
+              country: "United States",
+              state: "",
+              city: "",
+              higherEducation: true,
+            }))
+          );
+        }
+
+        // 10. Documents List
+        const displayFileName = parseFile ? parseFile.name : "extracted_resume.txt";
+        setDocumentsList([
+          {
+            title: displayFileName.replace(/\.[^/.]+$/, ""),
+            type: "Resume",
+            attachment: displayFileName,
+            visibility: "Public",
+            comments: "Extracted and structured via AI Parser Engine.",
+          },
+        ]);
+
+        toast.success("AI Parser extracted candidate profile successfully!");
+        setActiveWorkflow("manual");
+      } else {
+        throw new Error(result.message || "Failed to parse resume.");
+      }
+    } catch (error: any) {
+      console.error("[PARSER CLIENT] AI parsing failed:", error);
+      toast.error(error.message || "Failed to connect to AI Parser service.");
+    } finally {
       setIsParsing(false);
-      setActiveWorkflow("manual");
-    }, 1800);
+      clearInterval(interval);
+    }
   };
 
   const handleFormSubmit = (values: ApplicantFormValues) => {
@@ -315,38 +471,169 @@ export default function NewApplicantPage() {
 
         {/* AI PARSER WIZARD SCREEN */}
         {activeWorkflow === "parse" && (
-          <div className="flex-1 flex flex-col p-6 space-y-4 max-w-[1000px] mx-auto overflow-y-auto">
-            <div className="bg-card border rounded p-5 space-y-4 shadow-sm">
-              <div>
-                <h2 className="text-sm font-bold text-default-900">AI Resume parser & Profile Builder</h2>
-                <p className="text-xs text-default-500 mt-0.5">
-                  Paste raw candidate resume text below. Our AI engine will extract personal details, skill tags, experience, and contact data automatically.
-                </p>
+          <div className="flex-1 flex flex-col p-6 space-y-4 max-w-[850px] mx-auto overflow-y-auto justify-center select-none">
+            <div className="bg-background border rounded-xl p-6 shadow-md relative overflow-hidden">
+              
+              {/* Pulsing AI Scanner Overlay when parsing */}
+              {isParsing && (
+                <div className="absolute inset-0 bg-background/95 flex flex-col items-center justify-center p-8 space-y-6 z-55 animate-fade-in backdrop-blur-sm">
+                  <div className="relative flex items-center justify-center">
+                    {/* Pulsing glow circles */}
+                    <div className="absolute h-24 w-24 bg-primary/20 rounded-full animate-ping" />
+                    <div className="absolute h-16 w-16 bg-cyan-400/20 rounded-full animate-pulse" />
+                    {/* Spinning ring */}
+                    <div className="animate-spin rounded-full h-14 w-14 border-t-2 border-b-2 border-primary border-r-2 border-r-cyan-400" />
+                  </div>
+                  
+                  <div className="text-center space-y-2 max-w-[450px]">
+                    <h3 className="text-base font-extrabold text-default-900 tracking-wide uppercase flex items-center justify-center gap-1.5">
+                      <span className="h-2 w-2 rounded-full bg-cyan-400 animate-pulse" />
+                      Candidate AI Extraction Active
+                    </h3>
+                    <p className="text-xs font-semibold text-default-500 min-h-[16px] text-primary animate-pulse">
+                      {parsingStep}
+                    </p>
+                  </div>
+
+                  {/* Animated Loader Bar */}
+                  <div className="w-full max-w-[320px] bg-default-100 h-1.5 rounded-full overflow-hidden border">
+                    <div className="bg-gradient-to-r from-primary to-cyan-400 h-full rounded-full animate-[progress_15s_ease-in-out_infinite]" style={{ width: "65%" }} />
+                  </div>
+                  <span className="text-[10px] font-bold text-default-400">Please do not refresh this page. Seeding candidate aliases...</span>
+                </div>
+              )}
+
+              <div className="border-b pb-4 mb-5 flex justify-between items-center">
+                <div>
+                  <h2 className="text-base font-extrabold text-default-900 flex items-center gap-1.5">
+                    <CloudLightning className="h-5 w-5 text-primary" />
+                    AI Sourcing & Onboarding Wizard
+                  </h2>
+                  <p className="text-[11px] text-default-500 font-medium mt-0.5">
+                    Extract, structure, and resolve candidates against Ceipal master registers automatically.
+                  </p>
+                </div>
+                <Badge className="bg-primary/10 text-primary hover:bg-primary/15 border-none font-bold select-none text-[10px]">
+                  Powered by Gemini 2.5
+                </Badge>
               </div>
 
-              <textarea
-                value={parseText}
-                onChange={(e) => setParseText(e.target.value)}
-                placeholder="Paste Candidate Resume Text Here..."
-                className="w-full h-80 bg-background border rounded p-3 text-xs outline-none focus:border-primary font-mono"
-              />
+              {/* Parsing Method Tabs Selection */}
+              <div className="grid grid-cols-2 gap-2 bg-default-50 p-1 rounded-lg border mb-5">
+                <button
+                  type="button"
+                  onClick={() => setParserTab("upload")}
+                  className={cn(
+                    "flex items-center justify-center gap-2 py-2 rounded-md text-xs font-bold transition-all",
+                    parserTab === "upload"
+                      ? "bg-white text-default-900 shadow-sm border border-default-100"
+                      : "text-default-500 hover:text-default-800"
+                  )}
+                >
+                  <UploadCloud className="h-4 w-4" />
+                  Upload Resume File
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setParserTab("text")}
+                  className={cn(
+                    "flex items-center justify-center gap-2 py-2 rounded-md text-xs font-bold transition-all",
+                    parserTab === "text"
+                      ? "bg-white text-default-900 shadow-sm border border-default-100"
+                      : "text-default-500 hover:text-default-800"
+                  )}
+                >
+                  <FileText className="h-4 w-4" />
+                  Paste Resume Text
+                </button>
+              </div>
 
-              <div className="flex justify-end gap-2 text-xs">
+              {/* Tab 1: File Uploader */}
+              {parserTab === "upload" && (
+                <div className="space-y-4">
+                  {!parseFile ? (
+                    <label className="border-2 border-dashed border-default-300 rounded-xl p-8 bg-default-50/50 hover:bg-default-50 transition-all flex flex-col items-center justify-center space-y-3 cursor-pointer group text-center select-none">
+                      <input
+                        type="file"
+                        accept=".pdf,.docx,.txt"
+                        className="hidden"
+                        onChange={(e) => {
+                          if (e.target.files && e.target.files.length > 0) {
+                            setParseFile(e.target.files[0]);
+                          }
+                        }}
+                      />
+                      <div className="p-3 bg-primary/10 rounded-full text-primary group-hover:scale-105 transition-transform">
+                        <UploadCloud className="h-7 w-7" />
+                      </div>
+                      <div>
+                        <span className="text-xs font-bold text-default-850 block">Select Candidate Resume</span>
+                        <span className="text-[10px] text-default-400 mt-1 block">Supports PDF, DOCX, or Plain TXT files up to 10MB</span>
+                      </div>
+                    </label>
+                  ) : (
+                    <div className="border rounded-xl p-4 bg-primary-50/10 border-primary/20 flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <div className="p-2.5 bg-primary/10 rounded-lg text-primary">
+                          <FileText className="h-5 w-5" />
+                        </div>
+                        <div>
+                          <span className="text-xs font-bold text-default-900 block truncate max-w-[350px]">
+                            {parseFile.name}
+                          </span>
+                          <span className="text-[10px] text-default-500 font-medium">
+                            {(parseFile.size / 1024).toFixed(1)} KB • {parseFile.type.split("/")[1]?.toUpperCase() || "Document"}
+                          </span>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setParseFile(null)}
+                        className="p-1.5 hover:bg-destructive/10 text-destructive rounded-lg transition-colors"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Tab 2: Plain Text Area */}
+              {parserTab === "text" && (
+                <div className="space-y-2">
+                  <textarea
+                    value={parseText}
+                    onChange={(e) => setParseText(e.target.value)}
+                    placeholder="Paste full candidate resume biography details or parsed email text blocks here..."
+                    className="w-full h-72 bg-default-50 border rounded-lg p-3.5 text-xs outline-none focus:border-primary font-mono focus:bg-background transition-all"
+                  />
+                </div>
+              )}
+
+              <div className="flex justify-between items-center border-t pt-4 mt-5">
                 <Button
                   variant="outline"
-                  onClick={() => setActiveWorkflow("landing")}
-                  disabled={isParsing}
+                  size="sm"
+                  onClick={() => {
+                    setParseFile(null);
+                    setParseText("");
+                    setActiveWorkflow("landing");
+                  }}
+                  className="font-bold border bg-background hover:bg-default-50 text-default-700 h-9 px-4 text-xs"
                 >
-                  Back
+                  Back to Sourcing
                 </Button>
+                
                 <Button
-                  className="bg-primary text-white"
                   onClick={runAiParser}
-                  disabled={isParsing}
+                  size="sm"
+                  className="bg-primary hover:bg-primary/95 text-white font-bold h-9 px-6 text-xs flex items-center gap-1.5 shadow"
                 >
-                  {isParsing ? "Extracting Candidate Profile..." : "Start Parsing"}
+                  <CloudLightning className="h-3.5 w-3.5" />
+                  Run AI Candidate Scan
                 </Button>
               </div>
+
             </div>
           </div>
         )}

@@ -14,6 +14,7 @@ export interface Applicant {
   createdOn: string;
   createdDate: string;
   starred?: boolean;
+  score?: number;
 }
 
 export const mockApplicants: Applicant[] = [

@@ -81,6 +81,14 @@ export function getMenuList(pathname: string, t: any): Group[] {
             },
           ],
         },
+        {
+          id: "sourcing",
+          href: "/sourcing",
+          label: "Resume Sourcing 🌐",
+          active: pathname.includes("/sourcing"),
+          icon: "heroicons-outline:globe-alt",
+          submenus: [],
+        },
       ],
     },
     {
@@ -1241,6 +1249,14 @@ export function getHorizontalMenuList(pathname: string, t: any): Group[] {
           label: "Applicants",
           active: pathname.includes("/applicants"),
           icon: "heroicons-outline:users",
+          submenus: [],
+        },
+        {
+          id: "sourcing",
+          href: "/sourcing",
+          label: "Sourcing 🌐",
+          active: pathname.includes("/sourcing"),
+          icon: "heroicons-outline:globe-alt",
           submenus: [],
         },
         {

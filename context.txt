@@ -1,0 +1,40 @@
+# ATS Project Context & Design Log 📝
+
+## Long-Term Goal
+Build a production-grade, AI-powered Applicant Tracking System (ATS) similar to **Ceipal.com**.
+
+## Current System State
+1. **Multi-Service Architecture:** Running with Docker Compose under `ATS enfy` root.
+   - `ats_frontend` (Next.js Developer UI)
+   - `ats_backend` (NestJS REST API)
+   - `resume-parser-main` (FastAPI Python Sourcing & NLP Engine)
+   - `redis` (Celery background task queue)
+2. **Features Integrated:**
+   - NLP-based resume parsing, Gemini LLM integration, and Spacy.
+   - Advanced Entity Normalization for Skills, Locations, Companies, Designations, and Degrees (from predefined master/alias dictionaries).
+   - Hot-reloading Docker development volumes fully configured and active.
+
+## Conversation Log & Technical Decisions
+  - **2026-05-20 (Current):**
+    - **Dictionary & Parser Seeding Analysis:** Reviewed the parser's entity normalization dictionary (`normalizer.py`, `database.py`) and seeding scripts (`seed_real_ats_dictionaries.py`) that seed designations, degrees, top IT/MNC companies, and skill aliases to normalize raw extracted CV text exactly like Ceipal.
+    - **Integration Plan Formulated:** Created a plan to build Next.js API Routes (`/api/candidates/search` and `/api/candidates/parse`) to query the FastAPI microservice container directly at `http://api:8000`.
+    - **AI Parser UI Wiring [COMPLETE]:** Replaced mock parsing code in `/applicants/new` page with active multipart file and text uploads to `/api/candidates/parse`, implementing server-side status polling and mapping Gemini's nested normalized candidate objects to multi-section recruiter form values.
+    - **Semantic Candidate Board & Matching UI [COMPLETE]:** Integrated real-time PostgreSQL database querying in `applicants/page.tsx`. Added a gorgeous collapsible hybrid semantic talent matching panel (supporting job description vector matching and boolean keyword query limits) and mapped similarity rankings into glowing emerald percentage badges on the recruiter spreadsheet data-table.
+    - **No Authentication Boundary:** Confirmed suspension of authentication/RBAC implementation to prioritize developer testing of parsing, matching, and sourcing workflows.
+    - **TypeScript Strict Compile & Resolution [COMPLETE]:** Installed host `node_modules` locally to resolve `react`, `lucide-react`, and `sonner` import references. Added explicit type declarations for all array arrow parameters, mapping structures, and onChange event handlers in `data-table.tsx`. Added `score?: number` property to `Applicant` interface in `mock-applicants.ts` to allow type-safe similarity matching lookups. Added `"types": []` to `tsconfig.json` to restrict automatic scanning of unreferenced global definition packages (resolving all `"Cannot find type definition file for 'cookie'/'estree'..."` errors). Verified applicants folder compiles flawlessly under `npx tsc`.
+    - **NestJS Swagger & Dice/Monster Sourcing Integrations [COMPLETE]:** Enabled interactive Swagger Documentation at `/docs` inside the NestJS `ats_backend`. Designed a production-grade Candidate Sourcing module (in `src/sourcing`) with rich Swagger metadata to search resumes, purchase/unlock details, de-duplicate candidates, and import profiles.
+    - **Supabase Database Persistence & Environment Sync [COMPLETE]:** Aligned the NestJS `.env` with the same Supabase pgvector `DATABASE_URL` used by the FastAPI resume parser. Successfully installed `pg` database driver and integrated `DatabaseService` into NestJS.
+    - [x] **Step 6: NestJS Modular Architecture Restructure**
+      - [x] Implement Candidates Module (`src/candidates/` - DTOs, interface, service, controller, module)
+      - [x] Refactor Sourcing Module (`src/sourcing/` to consume CandidatesService)
+      - [x] Implement Auth Module Skeleton (`src/auth/` - DTOs, guards, service, controller, module)
+      - [x] Implement Jobs Module Skeleton (`src/jobs/` - DTOs, service, controller, module)
+      - [x] Update AppModule (`src/app.module.ts` to register all modules)
+      - [x] Rebuild and verify compilation succeeds
+    - [x] **Step 7: Sourcing Hub Integration (Dice/Monster APIs)**
+      - [x] Create Next.js API route `ats_frontend/app/api/sourcing/search/route.ts` (proxies external search requests to NestJS backend)
+      - [x] Create Next.js API route `ats_frontend/app/api/sourcing/download/route.ts` (proxies profile purchase, de-duplication, and parsing to NestJS backend)
+      - [x] Create Next.js API route `ats_frontend/app/api/sourcing/imported/route.ts` (proxies list of imported candidates to NestJS backend)
+      - [x] Create a state-of-the-art Sourcing Dashboard UI at `ats_frontend/app/[locale]/(protected)/sourcing/page.tsx`
+      - [x] Register navigation sidebar and horizontal menus in `lib/menus.ts`
+      - [x] Resolve `node` type library entry point error by setting `"types": ["node"]` in NestJS `tsconfig.json`
