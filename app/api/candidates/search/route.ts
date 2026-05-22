@@ -8,7 +8,8 @@ export async function GET(request: NextRequest) {
     const topK = searchParams.get("top_k") || "10";
     const threshold = searchParams.get("threshold") || "0.2";
 
-    const fastapiUrl = new URL("http://api:8000/api/v1/search");
+    const apiBaseUrl = process.env.PARSER_API_URL || "http://api:8000";
+    const fastapiUrl = new URL(`${apiBaseUrl}/api/v1/search`);
     if (query) fastapiUrl.searchParams.set("query", query);
     if (keywords) fastapiUrl.searchParams.set("keywords", keywords);
     fastapiUrl.searchParams.set("top_k", topK);

@@ -32,7 +32,8 @@ export async function POST(request: NextRequest) {
 
     console.log(`[API PROXY] Uploading file '${fileName}' to FastAPI extractor...`);
 
-    const extractResponse = await fetch("http://api:8000/api/v1/extract", {
+    const apiBaseUrl = process.env.PARSER_API_URL || "http://api:8000";
+    const extractResponse = await fetch(`${apiBaseUrl}/api/v1/extract`, {
       method: "POST",
       body: apiFormData,
     });
@@ -63,7 +64,7 @@ export async function POST(request: NextRequest) {
       for (let i = 0; i < maxRetries; i++) {
         await new Promise((resolve) => setTimeout(resolve, pollInterval));
 
-        const statusResponse = await fetch(`http://api:8000/api/v1/status/${taskId}`, {
+        const statusResponse = await fetch(`${apiBaseUrl}/api/v1/status/${taskId}`, {
           method: "GET",
           headers: { "Accept": "application/json" },
           next: { revalidate: 0 },
